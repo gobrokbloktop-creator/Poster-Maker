@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Poster Maker Studio</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+        body { background: #121212; color: #fff; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow-x: hidden; }
+        
+        /* --- START SCREEN --- */
+        #start-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; text-align: center; padding: 20px; width: 100%; height: 100vh; position: fixed; top: 0; left: 0; background: #121212; z-index: 50; }
+        #start-screen h1 { font-size: 2rem; color: #00adb5; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; }
+        #start-screen p { color: #888; font-size: 0.95rem; margin-top: -10px; }
+        .main-btn { background: #00adb5; color: #fff; border: none; padding: 16px 32px; border-radius: 50px; font-size: 1.1rem; font-weight: bold; cursor: pointer; box-shadow: 0 4px 15px rgba(0, 173, 181, 0.4); }
+        
+        /* Modal Awal */
+        #init-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 60; padding: 20px; }
+        .modal-card { background: #1e1e1e; width: 100%; max-width: 320px; padding: 20px; border-radius: 12px; text-align: center; border: 1px solid #333; }
+        .modal-card h3 { font-size: 1.1rem; margin-bottom: 15px; color: #fff; }
+        .choice-btn { background: #2d2d2d; color: #fff; border: 1px solid #444; width: 100%; padding: 14px; border-radius: 8px; font-size: 0.95rem; font-weight: 600; margin-bottom: 10px; cursor: pointer; text-align: center; display: block; }
+        
+        /* --- WORKSPACE UTAMA --- */
+        #main-workspace { display: none; width: 100%; height: 100vh; flex-direction: column; }
+        
+        /* --- PANEL ATAS --- */
+        header { width: 100%; padding: 10px; background: #1e1e1e; border-bottom: 1px solid #333; display: flex; flex-direction: column; gap: 8px; }
+        .header-row { display: flex; gap: 8px; align-items: center; width: 100%; overflow-x: auto; }
+        .header-row::-webkit-scrollbar { display: none; }
+        
+        #workspace-body { flex: 1; width: 100%; display: flex; justify-content: center; align-items: center; padding: 10px; background: #151515; position: relative; overflow: hidden; }
+        #canvas-wrapper { position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.8); background: #fff; transition: outline 0.2s; }
+        canvas { display: block; width: 100%; height: 100%; }
+        
+        /* --- INTERACTIVE LAYER --- */
+        #interaction-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: auto;
+            touch-action: none; /* Mencegah scroll/zoom bawaan browser */
+        }
+        .transform-box { position: absolute; border: 2px dashed #00adb5; box-sizing: border-box; pointer-events: none; }
+        
+        /* --- PANEL BAWAH --- */
+        .bottom-menu { width: 100%; background: #1e1e1e; border-top: 1px solid #333; padding: 10px; display: flex; flex-direction: column; gap: 8px; z-index: 10; }
+        .menu-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; width: 100%; align-items: center; }
+        .menu-row::-webkit-scrollbar { display: none; }
+        
+        button.action-btn { background: #2d2d2d; color: #fff; border: 1px solid #444; padding: 8px 12px; border-radius: 6px; font-size: 0.85rem; font-weight: 500; white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+        button.action-btn.active-tab { background: #00adb5; border-color: #00adb5; font-weight: bold; }
+        
+        .panel-box { display: flex; align-items: center; gap: 8px; background: #252525; padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; flex: 1; min-width: max-content; }
+        .panel-box label { color: #ccc; white-space: nowrap; }
+        
+        select { background: #2d2d2d; color: #fff; border: 1px solid #444; padding: 6px 10px; border-radius: 4px; font-size: 0.85rem; }
+        input[type="color"] { background: none; border: none; width: 35px; height: 32px; cursor: pointer; }
+        input[type="range"] { accent-color: #00adb5; flex: 1; height: 25px; min-width: 100px; }
+
+        .sub-panel { display: none; width: 100%; background: #252525; padding: 8px; border-radius: 6px; border: 1px solid #333; }
+
+        /* --- DAFTAR LAYERS --- */
+        #layer-manager-container { max-height: 95px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; width: 100%; }
+        .layer-item { display: flex; align-items: center; background: #1e1e1e; padding: 6px 10px; border-radius: 4px; border: 1px solid #333; gap: 8px; }
+        .layer-item.active-layer { border-color: #00adb5; background: #2a2d35; }
+        .layer-name { font-size: 0.8rem; font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .layer-btn { background: none; border: none; color: #aaa; cursor: pointer; padding: 2px 4px; font-size: 0.8rem; }
+
+        /* --- STRETCH & TRANSFORM CONTROL GRID --- */
+        .stretch-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; text-align: center; }
+        .stretch-group-title { grid-column: span 3; font-size: 0.75rem; color: #aaa; text-align: left; padding: 2px 0; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; }
+        .stretch-btn { background: #1e1e1e; border: 1px solid #444; color: #fff; padding: 10px 6px; border-radius: 4px; font-size: 0.8rem; font-weight: bold; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+        .stretch-btn:active { background: #00adb5; border-color: #00adb5; }
+
+        /* Modals */
+        #text-modal, #name-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 100; padding: 20px; }
+        .text-modal-content { background: #1e1e1e; width: 100%; max-width: 320px; padding: 20px; border-radius: 10px; border: 1px solid #333; }
+        .text-modal-content input[type="text"] { width: 100%; padding: 12px; background: #2d2d2d; border: 1px solid #444; color: #fff; border-radius: 6px; margin-bottom: 15px; font-size: 1rem; }
+        
+        /* Preview State Mode Styling */
+        .preview-mode .transform-box { display: none !important; }
+        .preview-mode #canvas-wrapper { outline: 2px solid #4e9f3d; }
+    </style>
+</head>
+<body>
+
+    <!-- 1. START SCREEN -->
+    <div id="start-screen">
+        <div>
+            <h1>Poster Maker</h1>
+            <p>Studio Kreatif Profesional</p>
+        </div>
+        <button class="main-btn" onclick="openInitModal()">➕ Buat Poster Baru</button>
+    </div>
+
+    <!-- Modal Pilihan Tipe Awal -->
+    <div id="init-modal" onclick="closeInitModal(event)">
+        <div class="modal-card">
+            <h3>Pilih Media Dasar Poster</h3>
+            <button class="choice-btn" onclick="startWithCanvas()">🎨 Gunakan Kanvas Polos/Gradasi</button>
+            <button class="choice-btn" onclick="document.getElementById('bg-file-input').click()">🖼️ Ambil Foto Sendiri / Galeri</button>
+            <input type="file" id="bg-file-input" accept="image/*" onchange="startWithPhoto(event)" style="display:none">
+            <button class="choice-btn" style="background:transparent; border:none; color:#ff2e63; margin-top:5px;" onclick="document.getElementById('init-modal').style.display='none'">Batal</button>
+        </div>
+    </div>
+
+    <!-- 2. MAIN APP WORKSPACE -->
+    <div id="main-workspace">
+        
+        <!-- ================= PANEL PENGATURAN ATAS ================= -->
+        <header>
+            <div class="header-row">
+                <select id="aspect-ratio" onchange="changeRatio()">
+                    <option value="9:16">Rasio 9:16 (Story)</option>
+                    <option value="1:1">Rasio 1:1 (Feed)</option>
+                    <option value="4:5">Rasio 4:5 (Portrait)</option>
+                    <option value="16:9">Rasio 16:9 (Landscape)</option>
+                </select>
+                
+                <div class="panel-box" style="padding: 4px 8px;">
+                    <label>Bg:</label>
+                    <select id="bg-type" onchange="updateBgTypeUI()">
+                        <option value="solid">Solid</option>
+                        <option value="gradient">Gradasi</option>
+                        <option value="transparent">Transparan</option>
+                        <option value="photo" id="opt-photo" disabled>Foto</option>
+                    </select>
+                    <input type="color" id="bg-color-1" value="#1a1c20" oninput="draw()">
+                    <input type="color" id="bg-color-2" value="#00adb5" style="display:none;" oninput="draw()">
+                </div>
+
+                <!-- Tombol View Preview Hasil -->
+                <button class="action-btn" id="btn-view-preview" style="background:#f0a500; font-weight:bold; border:none; margin-left:auto;" onclick="togglePreviewMode()">👁️ View</button>
+                <button class="action-btn" style="background:#4e9f3d; font-weight:bold; border:none;" onclick="downloadPoster()">Simpan</button>
+            </div>
+            
+            <!-- Baris Tambahan Khusus Sudut Gradasi Melar -->
+            <div class="header-row" id="gradient-angle-row" style="display: none;">
+                <div class="panel-box" style="padding: 4px 8px; width: 100%;">
+                    <label>Sudut Gradasi:</label>
+                    <input type="range" id="bg-angle" min="0" max="360" value="180" oninput="draw()">
+                </div>
+            </div>
+        </header>
+
+        <!-- AREA KANVAS UTAMA -->
+        <div id="workspace-body">
+            <div id="canvas-wrapper">
+                <canvas id="posterCanvas"></canvas>
+                <div id="interaction-layer"></div>
+            </div>
+        </div>
+
+        <!-- ================= PANEL PENGATURAN BAWAH ================= -->
+        <div class="bottom-menu">
+            
+            <!-- Sub Panel 1: Daftar Objek -->
+            <div id="panel-layers" class="sub-panel" style="display: block;">
+                <div id="layer-manager-container"></div>
+            </div>
+
+            <!-- Sub Panel 2: Tombol Transformasi Spesifik & Efek Melar Terpisah -->
+            <div id="panel-dpad" class="sub-panel">
+                <div class="stretch-grid">
+                    <div class="stretch-group-title">↔️ Skala & Melar Samping (Horizontal)</div>
+                    <button class="stretch-btn" style="color:#00adb5" onclick="stretchObject('width-grow')"><span>➕ Lebar</span><span>Samping</span></button>
+                    <button class="stretch-btn" style="color:#00adb5" onclick="stretchObject('width-shrink')"><span>➖ Sempit</span><span>Samping</span></button>
+                    <button class="stretch-btn" style="color:#e2c275" onclick="stretchObject('flip-h')"><span>🔄 Balik</span><span>Kiri/Kanan</span></button>
+
+                    <div class="stretch-group-title">↕️ Skala & Melar Tinggi (Vertikal)</div>
+                    <button class="stretch-btn" style="color:#00adb5" onclick="stretchObject('height-grow')"><span>➕ Tinggi</span><span>Ke Atas</span></button>
+                    <button class="stretch-btn" style="color:#00adb5" onclick="stretchObject('height-shrink')"><span>➖ Pendek</span><span>Ke Bawah</span></button>
+                    <button class="stretch-btn" style="color:#e2c275" onclick="stretchObject('flip-v')"><span>🔄 Balik</span><span>Atas/Bawah</span></button>
+
+                    <div class="stretch-group-title">🔄 Proporsional & Rotasi</div>
+                    <button class="stretch-btn" onclick="stretchObject('scale-up')"><span>📐 Perbesar</span><span>Semua</span></button>
+                    <button class="stretch-btn" onclick="stretchObject('scale-down')"><span>📐 Perkecil</span><span>Semua</span></button>
+                    <button class="stretch-btn" style="color:#ff2e63" onclick="stretchObject('rotate-left')"><span>↩️ Putar</span><span>Kiri</span></button>
+                    <button class="stretch-btn" style="color:#ff2e63" onclick="stretchObject('rotate-right')"><span>↪️ Putar</span><span>Kanan</span></button>
+                    <button class="stretch-btn" style="grid-column: span 3; background:#333; border-color:#555;" onclick="stretchObject('reset-stretch')">🔄 Reset Bentuk Semula</button>
+                </div>
+            </div>
+
+            <!-- Sub Panel 3: Pengaturan Desain Terseleksi (Warna & Filter Mengunci Bentuk) -->
+            <div id="panel-styling" class="sub-panel">
+                <div class="panel-box" style="flex-direction: column; align-items: flex-start;">
+                    <label id="styling-title">Warna:</label>
+                    <div style="display:flex; width:100%; gap:10px; align-items:center;">
+                        <input type="color" id="obj-color" value="#ffffff" oninput="changeObjColor(this.value)">
+                        <input type="range" id="filter-intensity" min="0" max="100" value="50" oninput="changeIntensity(this.value)">
+                    </div>
+                </div>
+                <div class="panel-box" style="margin-top:5px;">
+                    <button class="action-btn" style="margin-left:auto; padding:4px 8px;" onclick="bringToFront()">Depan ⬆️</button>
+                    <button class="action-btn" style="background:#ff2e63; border:none; padding:4px 8px;" onclick="deleteSelected()">🗑️ Hapus</button>
+                </div>
+            </div>
+
+            <!-- BARIS NAVIGASI TAB MENU UTAMA -->
+            <div class="menu-row" style="background: #151515; padding: 4px; border-radius: 8px;">
+                <button class="action-btn active-tab" id="tab-layers" onclick="switchTab('layers')">📁 Objek Kamu</button>
+                <button class="action-btn" id="tab-dpad" onclick="switchTab('dpad')" style="display:none;">↕️ Efek Melar</button>
+                <button class="action-btn" id="tab-styling" onclick="switchTab('styling')" style="display:none;">🎨 Filter Warna</button>
+                
+                <div style="margin-left: auto; display: flex; gap: 5px;">
+                    <button class="action-btn" style="background: #00adb5; font-weight: bold; border:none;" onclick="showTextModal()">➕ Teks/Emoji</button>
+                    <button class="action-btn" style="background: #00adb5; font-weight: bold; border:none;" onclick="document.getElementById('obj-file-input').click()">🖼️ +Gambar</button>
+                </div>
+                <input type="file" id="obj-file-input" accept="image/*" onchange="uploadObjectImage(event)" style="display:none">
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="text-modal">
+        <div class="text-modal-content">
+            <h3 style="margin-bottom:12px;">Tambah Teks / Emoji</h3>
+            <input type="text" id="text-input" placeholder="Ketik kalimat atau emoji...">
+            <div style="display:flex; gap:10px;">
+                <button class="action-btn" style="flex:1; justify-content:center;" onclick="hideTextModal()">Batal</button>
+                <button class="action-btn" style="flex:1; background:#00adb5; border:none; justify-content:center;" onclick="addText()">Masukkan</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="name-modal">
+        <div class="text-modal-content">
+            <h3 style="margin-bottom:12px;">Ubah Nama Objek</h3>
+            <input type="text" id="name-input" placeholder="Nama objek baru...">
+            <div style="display:flex; gap:10px;">
+                <button class="action-btn" style="flex:1; justify-content:center;" onclick="document.getElementById('name-modal').style.display='none'">Batal</button>
+                <button class="action-btn" style="flex:1; background:#00adb5; border:none; justify-content:center;" onclick="saveLayerName()">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('posterCanvas');
+        const ctx = canvas.getContext('2d');
+        const wrapper = document.getElementById('canvas-wrapper');
+        const interactionLayer = document.getElementById('interaction-layer');
+        
+        // Canvas pembantu (offscreen) untuk mengunci filter agar sesuai bentuk objek
+        const bufferCanvas = document.createElement('canvas');
+        const bCtx = bufferCanvas.getContext('2d');
+
+        let layers = [];
+        let selectedIndex = -1;
+        const baseWidth = 1080;
+
+        let bgImageObject = null;
+        let isBgPhotoActive = false;
+        let renameTargetIndex = -1;
+        let isPreviewModeActive = false;
+
+        // Variabel untuk deteksi tap vs drag
+        let pointerStartX = 0, pointerStartY = 0, pointerStartTime = 0;
+        let isDragging = false;
+
+        function openInitModal() { document.getElementById('init-modal').style.display = 'flex'; }
+        function closeInitModal(e) { if(e.target === document.getElementById('init-modal')) document.getElementById('init-modal').style.display = 'none'; }
+        
+        function startWithCanvas() {
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('init-modal').style.display = 'none';
+            document.getElementById('main-workspace').style.display = 'flex';
+            isBgPhotoActive = false;
+            document.getElementById('opt-photo').disabled = true;
+            document.getElementById('bg-type').value = 'solid';
+            updateBgTypeUI();
+            changeRatio();
+        }
+
+        function startWithPhoto(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const img = new Image();
+                img.onload = function() {
+                    bgImageObject = img;
+                    isBgPhotoActive = true;
+                    document.getElementById('start-screen').style.display = 'none';
+                    document.getElementById('init-modal').style.display = 'none';
+                    document.getElementById('main-workspace').style.display = 'flex';
+                    
+                    document.getElementById('opt-photo').disabled = false;
+                    document.getElementById('bg-type').value = 'photo';
+                    updateBgTypeUI();
+                    changeRatio();
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function updateBgTypeUI() {
+            const type = document.getElementById('bg-type').value;
+            const col1 = document.getElementById('bg-color-1');
+            const col2 = document.getElementById('bg-color-2');
+            const angleRow = document.getElementById('gradient-angle-row');
+            
+            // Sembunyikan semua kontrol warna jika transparan
+            if (type === 'transparent') {
+                col1.style.display = 'none';
+                col2.style.display = 'none';
+                angleRow.style.display = 'none';
+            } else if (type === 'gradient') {
+                col1.style.display = 'inline-block';
+                col2.style.display = 'inline-block';
+                angleRow.style.display = 'flex';
+            } else if (type === 'solid') {
+                col1.style.display = 'inline-block';
+                col2.style.display = 'none';
+                angleRow.style.display = 'none';
+            } else { // photo
+                col1.style.display = 'none';
+                col2.style.display = 'none';
+                angleRow.style.display = 'none';
+            }
+            draw();
+        }
+
+        function changeRatio() {
+            const ratio = document.getElementById('aspect-ratio').value;
+            let height = 1920; 
+            if (ratio === "1:1") height = 1080;
+            else if (ratio === "4:5") height = 1350;
+            else if (ratio === "16:9") height = 607;
+            
+            canvas.width = baseWidth;
+            canvas.height = height;
+
+            let viewWidth = Math.min(window.innerWidth - 20, 320);
+            wrapper.style.width = viewWidth + 'px';
+            wrapper.style.height = (viewWidth * (height / baseWidth)) + 'px';
+
+            draw();
+            updateTransformBox();
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.sub-panel').forEach(p => p.style.display = 'none');
+            document.querySelectorAll('.menu-row button').forEach(b => b.classList.remove('active-tab'));
+            
+            document.getElementById('panel-' + tabId).style.display = 'block';
+            document.getElementById('tab-' + tabId).classList.add('active-tab');
+        }
+
+        // FUNGSI TOGGLE PREVIEW SEBELUM DOWNLOAD
+        function togglePreviewMode() {
+            isPreviewModeActive = !isPreviewModeActive;
+            const btn = document.getElementById('btn-view-preview');
+            
+            if(isPreviewModeActive) {
+                btn.innerText = "✏️ Edit";
+                btn.style.background = "#00adb5";
+                document.body.classList.add('preview-mode');
+            } else {
+                btn.innerText = "👁️ View";
+                btn.style.background = "#f0a500";
+                document.body.classList.remove('preview-mode');
+            }
+            updateTransformBox();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const bgType = document.getElementById('bg-type').value;
+            
+            // 1. GAMBAR BACKGROUND
+            if (bgType === 'transparent') {
+                // Tidak menggambar apa-apa, canvas tetap transparan
+            } else if (bgType === 'photo' && isBgPhotoActive && bgImageObject) {
+                let scale = Math.max(canvas.width / bgImageObject.width, canvas.height / bgImageObject.height);
+                let w = bgImageObject.width * scale;
+                let h = bgImageObject.height * scale;
+                ctx.drawImage(bgImageObject, (canvas.width - w)/2, (canvas.height - h)/2, w, h);
+            } else {
+                const col1 = document.getElementById('bg-color-1').value;
+                if (bgType === 'solid') {
+                    ctx.fillStyle = col1;
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                } else if (bgType === 'gradient') {
+                    const col2 = document.getElementById('bg-color-2').value;
+                    const angle = parseFloat(document.getElementById('bg-angle').value);
+                    
+                    let rad = (angle * Math.PI) / 180;
+                    let r = Math.sqrt(canvas.width**2 + canvas.height**2) / 2;
+                    let cx = canvas.width / 2;
+                    let cy = canvas.height / 2;
+                    
+                    let x1 = cx - Math.cos(rad) * r;
+                    let y1 = cy - Math.sin(rad) * r;
+                    let x2 = cx + Math.cos(rad) * r;
+                    let y2 = cy + Math.sin(rad) * r;
+
+                    let grad = ctx.createLinearGradient(x1, y1, x2, y2);
+                    grad.addColorStop(0, col1);
+                    grad.addColorStop(1, col2);
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                }
+            }
+
+            // 2. GAMBAR LAYER OBJEK DENGAN FILTER WARNA BERDASARKAN INTENSITAS (source-atop)
+            layers.forEach((layer) => {
+                ctx.save();
+                ctx.translate(layer.x, layer.y);
+                ctx.rotate((layer.rotate * Math.PI) / 180);
+                ctx.scale(layer.scaleX, layer.scaleY);
+
+                let paddingWidth = layer.width * 2;
+                let paddingHeight = layer.height * 2;
+                bufferCanvas.width = paddingWidth;
+                bufferCanvas.height = paddingHeight;
+                bCtx.clearRect(0, 0, paddingWidth, paddingHeight);
+
+                // Gambar objek asli ke buffer
+                if (layer.type === 'text') {
+                    bCtx.font = "bold 75px 'Segoe UI', Arial, sans-serif";
+                    bCtx.textAlign = "center";
+                    bCtx.textBaseline = "middle";
+                    bCtx.fillStyle = layer.isEmoji ? "#ffffff" : layer.color;
+                    bCtx.fillText(layer.content, paddingWidth / 2, paddingHeight / 2);
+                } 
+                else if (layer.type === 'image' && layer.imgLoaded) {
+                    bCtx.drawImage(layer.imgElement, 0, 0, paddingWidth, paddingHeight);
+                }
+
+                // Terapkan filter warna jika diperlukan (warna bukan putih dan intensitas > 0)
+                const filterColor = layer.color || '#ffffff';
+                const intensity = layer.intensity || 0.5;
+                if (filterColor !== '#ffffff' && intensity > 0) {
+                    // Gunakan source-atop untuk mencampur warna filter di atas objek asli
+                    bCtx.globalCompositeOperation = 'source-atop';
+                    bCtx.globalAlpha = intensity;
+                    bCtx.fillStyle = filterColor;
+                    bCtx.fillRect(0, 0, paddingWidth, paddingHeight);
+                    bCtx.globalAlpha = 1.0;
+                    bCtx.globalCompositeOperation = 'source-over';
+                }
+
+                // Gambar buffer ke canvas utama
+                ctx.drawImage(bufferCanvas, -layer.width, -layer.height);
+                ctx.restore();
+            });
+        }
+
+        // FUNGSI EFEK MELAR KHUSUS (BESAR/KECIL DIPISAH PER-ARAH & ROTASI/FLIP)
+        function stretchObject(action) {
+            if(selectedIndex === -1) return;
+            let layer = layers[selectedIndex];
+            
+            switch(action) {
+                case 'width-grow':
+                    layer.scaleX += 0.1;
+                    break;
+                case 'width-shrink':
+                    layer.scaleX = Math.max(0.1, layer.scaleX - 0.1);
+                    break;
+                case 'height-grow':
+                    layer.scaleY += 0.1;
+                    break;
+                case 'height-shrink':
+                    layer.scaleY = Math.max(0.1, layer.scaleY - 0.1);
+                    break;
+                case 'scale-up':
+                    layer.scaleX += 0.08;
+                    layer.scaleY += 0.08;
+                    break;
+                case 'scale-down':
+                    layer.scaleX = Math.max(0.08, layer.scaleX - 0.08);
+                    layer.scaleY = Math.max(0.08, layer.scaleY - 0.08);
+                    break;
+                case 'rotate-left':
+                    layer.rotate -= 10;
+                    break;
+                case 'rotate-right':
+                    layer.rotate += 10;
+                    break;
+                case 'flip-h':
+                    layer.scaleX *= -1;
+                    break;
+                case 'flip-v':
+                    layer.scaleY *= -1;
+                    break;
+                case 'reset-stretch':
+                    layer.scaleX = 1.0;
+                    layer.scaleY = 1.0;
+                    layer.rotate = 0;
+                    break;
+            }
+            
+            draw();
+            updateTransformBox();
+        }
+
+        function renderLayerList() {
+            const container = document.getElementById('layer-manager-container');
+            container.innerHTML = '';
+            
+            if (layers.length === 0) {
+                container.innerHTML = '<div style="color:#666; font-size:0.8rem; text-align:center; padding:12px;">Belum ada objek. Yuk tambah teks/gambar baru!</div>';
+                return;
+            }
+
+            for (let i = layers.length - 1; i >= 0; i--) {
+                const layer = layers[i];
+                const item = document.createElement('div');
+                item.className = `layer-item ${i === selectedIndex ? 'active-layer' : ''}`;
+                
+                item.innerHTML = `
+                    <span class="layer-name" onclick="selectLayerViaList(${i})">${layer.name}</span>
+                    <button class="layer-btn" onclick="openRenameModal(${i})">✏️</button>
+                    <button class="layer-btn" onclick="duplicateLayer(${i})">📋</button>
+                `;
+                container.appendChild(item);
+            }
+        }
+
+        function selectLayerViaList(index) {
+            selectedIndex = index;
+            if(isPreviewModeActive) togglePreviewMode();
+            updateTransformBox();
+            switchTab('dpad');
+        }
+
+        function openRenameModal(index) {
+            renameTargetIndex = index;
+            document.getElementById('name-input').value = layers[index].name;
+            document.getElementById('name-modal').style.display = 'flex';
+        }
+
+        function saveLayerName() {
+            const newName = document.getElementById('name-input').value;
+            if(newName && renameTargetIndex !== -1) {
+                layers[renameTargetIndex].name = newName;
+                document.getElementById('name-modal').style.display = 'none';
+                renderLayerList();
+            }
+        }
+
+        function duplicateLayer(index) {
+            const source = layers[index];
+            const clone = { ...source, name: source.name + ' (Copy)', x: source.x + 50, y: source.y + 50 };
+            layers.push(clone);
+            selectedIndex = layers.length - 1;
+            draw();
+            updateTransformBox();
+        }
+
+        function showTextModal() { document.getElementById('text-modal').style.display = 'flex'; }
+        function hideTextModal() { document.getElementById('text-modal').style.display = 'none'; document.getElementById('text-input').value = ''; }
+        
+        function addText() {
+            const txt = document.getElementById('text-input').value;
+            if(!txt) return;
+            
+            ctx.font = "bold 75px 'Segoe UI'";
+            let m = ctx.measureText(txt);
+            const isEmojiOnly = /(\u00a9|\u00ae|[\u2000-\u3300]|\ud83c[\ud000-\udfff]|\ud83d[\ud000-\udfff]|\ud83e[\ud000-\udfff])/g.test(txt);
+            
+            layers.push({
+                type: 'text', name: txt.substring(0, 12) || 'Teks', content: txt,
+                x: canvas.width / 2, y: canvas.height / 2,
+                width: m.width + 40, height: 95,
+                scaleX: 1.0, scaleY: 1.0, rotate: 0, color: '#ffffff', isEmoji: isEmojiOnly,
+                intensity: 0.5
+            });
+            
+            selectedIndex = layers.length - 1;
+            if(isPreviewModeActive) togglePreviewMode();
+            hideTextModal();
+            updateTransformBox();
+            switchTab('dpad');
+        }
+
+        function uploadObjectImage(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const img = new Image();
+                img.onload = function() {
+                    let maxW = 350;
+                    let r = maxW / img.width;
+                    layers.push({
+                        type: 'image', name: 'Gambar ' + (layers.length + 1), imgElement: img, imgLoaded: true,
+                        width: maxW, height: img.height * r,
+                        x: canvas.width / 2, y: canvas.height / 2,
+                        scaleX: 1.0, scaleY: 1.0, rotate: 0, color: '#ffffff',
+                        intensity: 0.5
+                    });
+                    selectedIndex = layers.length - 1;
+                    if(isPreviewModeActive) togglePreviewMode();
+                    updateTransformBox();
+                    switchTab('dpad');
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function updateTransformBox() {
+            const oldBox = document.getElementById('active-transform-box');
+            if (oldBox) oldBox.remove();
+
+            renderLayerList();
+
+            if (selectedIndex === -1 || isPreviewModeActive) {
+                if (selectedIndex === -1) {
+                    document.getElementById('tab-dpad').style.display = 'none';
+                    document.getElementById('tab-styling').style.display = 'none';
+                    switchTab('layers');
+                }
+                return;
+            }
+
+            document.getElementById('tab-dpad').style.display = 'inline-block';
+            document.getElementById('tab-styling').style.display = 'inline-block';
+            
+            const layer = layers[selectedIndex];
+            
+            if (layer.isEmoji) {
+                document.getElementById('styling-title').innerText = "Filter Warna Emoji:";
+            } else if (layer.type === 'image') {
+                document.getElementById('styling-title').innerText = "Filter Warna Gambar:";
+            } else {
+                document.getElementById('styling-title').innerText = "Warna Teks:";
+            }
+            document.getElementById('obj-color').value = layer.color || '#ffffff';
+            document.getElementById('filter-intensity').value = (layer.intensity || 0.5) * 100;
+
+            const scaleFactor = wrapper.clientWidth / canvas.width;
+            const box = document.createElement('div');
+            box.id = 'active-transform-box';
+            box.className = 'transform-box';
+            
+            let w = layer.width * 2 * Math.abs(layer.scaleX) * scaleFactor;
+            let h = layer.height * 2 * Math.abs(layer.scaleY) * scaleFactor;
+            
+            if(layer.type === 'image') {
+                w = layer.width * 2 * Math.abs(layer.scaleX) * scaleFactor;
+                h = layer.height * 2 * Math.abs(layer.scaleY) * scaleFactor;
+            }
+
+            let cx = layer.x * scaleFactor;
+            let cy = layer.y * scaleFactor;
+
+            box.style.width = w + 'px';
+            box.style.height = h + 'px';
+            box.style.left = (cx - w/2) + 'px';
+            box.style.top = (cy - h/2) + 'px';
+            box.style.transform = `rotate(${layer.rotate}deg)`;
+
+            interactionLayer.appendChild(box);
+        }
+
+        // ---------- FUNGSI SELEKSI & DRAG YANG DIPERBAIKI ----------
+        // Fungsi untuk menangani tap (seleksi toggle)
+        function handleTap(clientX, clientY) {
+            if (isPreviewModeActive) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            const touchX = (clientX - rect.left) * scaleX;
+            const touchY = (clientY - rect.top) * scaleY;
+
+            let foundIndex = -1;
+            // Cek dari atas ke bawah (layer terakhir = paling atas)
+            for (let i = layers.length - 1; i >= 0; i--) {
+                let l = layers[i];
+                let w = l.width * 2 * Math.abs(l.scaleX);
+                let h = l.height * 2 * Math.abs(l.scaleY);
+                if (touchX > l.x - w/2 && touchX < l.x + w/2 && touchY > l.y - h/2 && touchY < l.y + h/2) {
+                    foundIndex = i;
+                    break;
+                }
+            }
+
+            // Toggle: jika sudah terpilih, batalkan; jika tidak, pilih
+            if (foundIndex === selectedIndex && selectedIndex !== -1) {
+                selectedIndex = -1;
+            } else {
+                selectedIndex = foundIndex;
+            }
+            updateTransformBox();
+            draw();
+        }
+
+        // --- EVENT UNTUK TOUCH ---
+        interactionLayer.addEventListener('touchstart', (e) => {
+            if (isPreviewModeActive) return;
+            const touch = e.touches[0];
+            pointerStartX = touch.clientX;
+            pointerStartY = touch.clientY;
+            pointerStartTime = Date.now();
+            isDragging = false; // reset
+        }, { passive: true });
+
+        interactionLayer.addEventListener('touchmove', (e) => {
+            if (isPreviewModeActive || selectedIndex === -1) return;
+            const touch = e.touches[0];
+            const dx = touch.clientX - pointerStartX;
+            const dy = touch.clientY - pointerStartY;
+            // Jika jarak > 10px, anggap sebagai drag
+            if (Math.sqrt(dx*dx + dy*dy) > 10) {
+                isDragging = true;
+                e.preventDefault(); // cegah scroll
+                const scaleFactor = canvas.width / wrapper.clientWidth;
+                layers[selectedIndex].x += dx * scaleFactor;
+                layers[selectedIndex].y += dy * scaleFactor;
+                pointerStartX = touch.clientX;
+                pointerStartY = touch.clientY;
+                draw();
+                updateTransformBox();
+            }
+        }, { passive: false });
+
+        interactionLayer.addEventListener('touchend', (e) => {
+            if (isPreviewModeActive) return;
+            // Jika tidak terjadi drag dan durasi singkat, anggap tap
+            const dt = Date.now() - pointerStartTime;
+            if (!isDragging && dt < 300) {
+                // Ambil posisi sentuhan terakhir
+                const touch = e.changedTouches[0];
+                handleTap(touch.clientX, touch.clientY);
+            }
+            isDragging = false;
+        }, { passive: true });
+
+        // --- EVENT UNTUK MOUSE (desktop) ---
+        let mouseDownX = 0, mouseDownY = 0, mouseDownTime = 0;
+        let isMouseDragging = false;
+
+        interactionLayer.addEventListener('mousedown', (e) => {
+            if (isPreviewModeActive) return;
+            mouseDownX = e.clientX;
+            mouseDownY = e.clientY;
+            mouseDownTime = Date.now();
+            isMouseDragging = false;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (isPreviewModeActive || selectedIndex === -1) return;
+            if (e.buttons === 0) return;
+            const dx = e.clientX - mouseDownX;
+            const dy = e.clientY - mouseDownY;
+            if (Math.sqrt(dx*dx + dy*dy) > 10) {
+                isMouseDragging = true;
+                const scaleFactor = canvas.width / wrapper.clientWidth;
+                layers[selectedIndex].x += dx * scaleFactor;
+                layers[selectedIndex].y += dy * scaleFactor;
+                mouseDownX = e.clientX;
+                mouseDownY = e.clientY;
+                draw();
+                updateTransformBox();
+            }
+        });
+
+        window.addEventListener('mouseup', (e) => {
+            if (isPreviewModeActive) return;
+            const dt = Date.now() - mouseDownTime;
+            if (!isMouseDragging && dt < 300) {
+                handleTap(e.clientX, e.clientY);
+            }
+            isMouseDragging = false;
+        });
+
+        // ---------- FUNGSI INTENSITAS ----------
+        function changeIntensity(val) {
+            if(selectedIndex !== -1) {
+                layers[selectedIndex].intensity = val / 100;
+                draw();
+            }
+        }
+
+        function changeObjColor(val) {
+            if(selectedIndex !== -1) {
+                layers[selectedIndex].color = val;
+                draw();
+            }
+        }
+
+        function deleteSelected() {
+            if(selectedIndex === -1) return;
+            layers.splice(selectedIndex, 1);
+            selectedIndex = -1;
+            draw(); updateTransformBox();
+        }
+
+        function bringToFront() {
+            if(selectedIndex === -1 || selectedIndex === layers.length - 1) return;
+            let temp = layers[selectedIndex];
+            layers.splice(selectedIndex, 1);
+            layers.push(temp);
+            selectedIndex = layers.length - 1;
+            draw(); updateTransformBox();
+        }
+
+        function downloadPoster() {
+            let lastIdx = selectedIndex; 
+            selectedIndex = -1; 
+            let lastPreview = isPreviewModeActive;
+            isPreviewModeActive = false;
+            document.body.classList.remove('preview-mode');
+            
+            updateTransformBox(); 
+            draw();
+            
+            const link = document.createElement('a');
+            link.download = 'poster_pro_' + Date.now() + '.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            
+            selectedIndex = lastIdx; 
+            isPreviewModeActive = lastPreview;
+            if(isPreviewModeActive) document.body.classList.add('preview-mode');
+            updateTransformBox(); 
+            draw();
+        }
+    </script>
+</body>
+</html>
